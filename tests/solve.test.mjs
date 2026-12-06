@@ -1,0 +1,209 @@
+/**
+ * اختبار: التقاط الإجابات من الحافظة تلقائيًا + الشرح بعد الحل + تصدير JSON
+ */
+import { readFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+import { JSDOM } from 'jsdom';
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const lib = (name) => readFileSync(join(root, 'extension', 'lib', name), 'utf8');
+
+const HTML = `<!doctype html><html lang="ja"><body>
+  <main>
+    <div class="question">質問: 次の出力は？</div>
+    <label><input type="radio" name="a"> A) 1</label>
+    <label><input type="radio" name="a"> B) 2</label>
+    <button class="next">次へ</button>
+  </main>
+</body></html>`;
+
+const dom = new JSDOM(HTML, { url: 'https://me-portal.qureo.education/lesson/9', pretendToBeVisual: true });
+const { window } = dom;
+let offset = 0;
+window.Element.prototype.getBoundingClientRect = () => {
+  offset += 5;
+  return { x: 0, y: offset, top: offset, left: 0, width: 300, height: 24, right: 300, bottom: offset + 24, toJSON: () => ({}) };
+};
+
+// حافظة وهمية
+let clipboard = '';
+const clipboardMock = {
+  readText: async () => clipboard,
+  writeText: async (value) => {
+    clipboard = String(value);
+  },
+};
+Object.defineProperty(window.navigator, 'clipboard', { value: clipboardMock, configurable: true });
+
+const store = {};
+const aiCalls = [];
+const chromeMock = {
+  storage: {
+    local: {
+      get: (keys, cb) => {
+        const result = {};
+        if (typeof keys === 'string') result[keys] = store[keys];
+        else if (Array.isArray(keys)) keys.forEach((k) => { result[k] = store[k]; });
+        if (typeof cb === 'function') cb(result);
+        return Promise.resolve(result);
+      },
+      set: (obj, cb) => {
+        Object.assign(store, obj);
+        if (typeof cb === 'function') cb();
+        return Promise.resolve();
+      },
+    },
+    onChanged: { addListener: () => {} },
+  },
+  runtime: {
+    lastError: null,
+    getManifest: () => ({ version: '1.3.0' }),
+    sendMessage: (msg, cb) => {
+      if (msg && msg.type === 'mr1:ai-explain') {
+        aiCalls.push(msg.prompt);
+        if (typeof cb === 'function') cb({ ok: true, text: 'شرح تجريبي: typeof null بيرجّع object.' });
+        return;
+      }
+      if (typeof cb === 'function') cb({ ok: true });
+    },
+  },
+};
+
+const context = vm.createContext({
+  window,
+  document: window.document,
+  location: window.location,
+  navigator: window.navigator,
+  getComputedStyle: window.getComputedStyle.bind(window),
+  Event: window.Event,
+  InputEvent: window.InputEvent,
+  MouseEvent: window.MouseEvent,
+  KeyboardEvent: window.KeyboardEvent,
+  PointerEvent: window.MouseEvent,
+  HTMLElement: window.HTMLElement,
+  HTMLInputElement: window.HTMLInputElement,
+  HTMLTextAreaElement: window.HTMLTextAreaElement,
+  Blob: window.Blob,
+  URL: window.URL,
+  Node: window.Node,
+  CSS: window.CSS?.escape ? window.CSS : { escape: (v) => String(v).replace(/([^\w-])/g, '\\$1') },
+  chrome: chromeMock,
+  console,
+  setTimeout,
+  clearTimeout,
+  setInterval,
+  clearInterval,
+});
+
+for (const file of ['core.js', 'profiles.js', 'extract.js', 'fill.js', 'click.js', 'runner.js', 'picker.js', 'panel.js']) {
+  vm.runInContext(lib(file), context, { filename: file });
+}
+
+const MR1 = vm.runInContext('globalThis.MR1', context);
+const generic = MR1.DEFAULT_PROFILES.find((p) => p.id === 'generic');
+const settle = (ms = 50) => new Promise((r) => setTimeout(r, ms));
+
+let passed = 0;
+const failures = [];
+const check = async (name, fn) => {
+  try {
+    await fn();
+    passed += 1;
+    console.log(`  ✓ ${name}`);
+  } catch (err) {
+    failures.push(name);
+    console.log(`  ✗ ${name}\n      ${err.message}`);
+  }
+};
+const assert = (cond, msg) => {
+  if (!cond) throw new Error(msg || 'assertion failed');
+};
+
+console.log('\nMR1 — الحافظة + الشرح + JSON\n');
+
+await MR1.panel.init({
+  profile: generic,
+  settings: { ...MR1.DEFAULT_SETTINGS, stepDelay: 0, clipboardWatch: true, ai: { provider: 'gemini', apiKey: 'test-key', model: 'gemini-2.0-flash' } },
+});
+MR1.panel.open();
+await settle(120);
+const shadow = () => MR1.panel.host.shadowRoot;
+
+await check('مراقب الحافظة بيشتغل مع فتح اللوحة', () => {
+  assert(MR1.panel._clipTimer, 'المراقب مش شغال');
+});
+
+await check('إجابة منسوخة بتدخل الطابور لوحدها', async () => {
+  clipboard = 'B';
+  await settle(1500);
+  const queue = shadow().getElementById('queue').value;
+  assert(queue.includes('B'), `الطابور: ${queue}`);
+});
+
+await check('إجابة تانية بتتضاف كسطر جديد من غير تكرار', async () => {
+  clipboard = 'A';
+  await settle(1500);
+  const queue = shadow().getElementById('queue').value;
+  assert(queue.split('\n').filter(Boolean).length === 2, `الطابور: ${queue}`);
+  clipboard = 'A';
+  await settle(1400);
+  const again = shadow().getElementById('queue').value;
+  assert(again === queue, 'اتضافت نسخة مكررة');
+});
+
+await check('الإجابة المتعددة الأسطر بتتضاف بفاصل ---', () => {
+  MR1.panel.appendToQueue('def f():\n    return 1');
+  const queue = shadow().getElementById('queue').value;
+  assert(queue.includes('\n---\n'), 'مفيش فاصل للكود');
+  const items = MR1.panel.parseQueue(queue);
+  assert(items.length === 3, `عدد الإجابات: ${items.length}`);
+});
+
+await check('كل سؤال بيتسجل بعد الحل', async () => {
+  shadow().getElementById('answer').value = 'B';
+  await MR1.panel.doFill(false);
+  await settle(80);
+  assert(MR1.panel.solved.length >= 1, 'مفيش تسجيل');
+  assert(shadow().getElementById('solvedCount').textContent.includes('1'), 'العداد مش متحدّث');
+});
+
+await check('الشرح بيطلب من الموديل ويظهر في اللوحة', async () => {
+  MR1.panel.explainLast();
+  await settle(80);
+  const out = shadow().getElementById('explainOut').textContent;
+  assert(out.includes('شرح تجريبي'), `الناتج: ${out}`);
+  assert(aiCalls.length === 1, 'الطلب مش اتبعت');
+  assert(aiCalls[0].includes('السؤال'), 'البرومبت مش فيه السؤال');
+});
+
+await check('تنبيه لو مفيش مفتاح', async () => {
+  MR1.panel.settings = { ...MR1.panel.settings, ai: { ...MR1.panel.settings.ai, apiKey: '' } };
+  MR1.panel.explainLast();
+  await settle(50);
+  const out = shadow().getElementById('explainOut').textContent;
+  assert(out.includes('مفتاح'), `الناتج: ${out}`);
+});
+
+await check('JSON بيحتوي السؤال والإجابة والشرح', () => {
+  MR1.panel.solved[0].explanation = 'شرح تجريبي';
+  const json = JSON.parse(MR1.panel.exportJson());
+  assert(json.items.length >= 1, 'مفيش عناصر');
+  assert(json.items[0].question.length > 0, 'السؤال ناقص');
+  assert(json.items[0].answer.includes('B'), 'الإجابة ناقصة');
+  assert(json.items[0].explanation.includes('شرح'), 'الشرح ناقص');
+  assert(json.site.includes('qureo'), 'الموقع ناقص');
+});
+
+await check('نسخ JSON بيستخدم الحافظة', async () => {
+  clipboard = '';
+  await MR1.panel.copyJson();
+  await settle(30);
+  assert(clipboard.includes('"items"'), 'الـ JSON مش في الحافظة');
+});
+
+MR1.panel.stopClipboardWatch();
+
+console.log(`\n${passed} نجحت، ${failures.length} فشلت\n`);
+process.exit(failures.length ? 1 : 0);

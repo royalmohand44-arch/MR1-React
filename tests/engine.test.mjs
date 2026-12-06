@@ -397,4 +397,4 @@ console.log(<input type="text">);</pre>
 }
 
 console.log(`\n${passed} نجحت، ${failures.length} فشلت\n`);
-if (failures.length) process.exit(1);
+process.exit(failures.length ? 1 : 0);

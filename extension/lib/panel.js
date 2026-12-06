@@ -75,6 +75,19 @@ details.queue[open] summary::before { content: '▾ '; }
 .qstat { font-size: 11px; color: #a9b0c9; display: flex; justify-content: space-between; gap: 8px; }
 .qstat b { color: #7ee2bd; }
 .quick { display: flex; gap: 6px; margin-top: 6px; }
+details.explain { border: 1px solid rgba(99,102,241,.3); border-radius: 10px; background: rgba(99,102,241,.07); padding: 6px 9px; }
+details.explain summary { cursor: pointer; font-size: 12px; font-weight: 700; color: #c3c8ff; list-style: none; }
+details.explain summary::-webkit-details-marker { display: none; }
+details.explain summary::before { content: '▸ '; color: #6366f1; }
+details.explain[open] summary::before { content: '▾ '; }
+.explain-out { background: #080a10; border: 1px solid rgba(255,255,255,.08); border-radius: 8px; padding: 8px 10px;
+  max-height: 170px; overflow-y: auto; font-size: 11.5px; line-height: 1.75; white-space: pre-wrap;
+  color: #c7cbe0; min-height: 34px; }
+.watchrow { display: flex; align-items: center; gap: 6px; justify-content: space-between; font-size: 11px; color: #a9b0c9; }
+.watchrow label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
+.watchrow input[type="checkbox"] { accent-color: #10b981; width: 13px; height: 13px; }
+.mini-input { background: #0a0c12; border: 1px solid rgba(255,255,255,.12); color: #e9ecf5; border-radius: 7px;
+  padding: 5px 8px; font-size: 11px; flex: 1; direction: ltr; }
 .quick button { flex: 1; font-size: 11px; padding: 6px 6px; }
 button.act.warn { background: rgba(245,158,11,.16); color: #fcd38d; border: 1px solid rgba(245,158,11,.35); }
 .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; font-size: 11px; color: #a9b0c9; }
@@ -110,6 +123,10 @@ MR1.panel = {
   question: null,
   busy: false,
   logs: [],
+  solved: [],
+  queueItems: [],
+  queueIndex: 0,
+  queueRunning: false,
 
   el(id) {
     return this.root ? this.root.getElementById(id) : null;
@@ -164,7 +181,30 @@ MR1.panel = {
                   <button class="act green" id="btnQueue">ابدأ الطابور</button>
                   <button class="act ghost" id="btnQueueStop">إيقاف</button>
                 </div>
+                <div class="watchrow">
+                  <label><input type="checkbox" id="tClipWatch"> خُد الإجابات من الحافظة لوحدها</label>
+                  <button class="iconbtn" id="btnClipAppend" title="أضف اللي في الحافظة دلوقتي" style="width:auto;padding:0 8px;height:22px;font-size:10.5px">+ من الحافظة</button>
+                </div>
                 <div class="qstat"><span id="queueStatus">جاهز</span><span id="queueHint">سطر = إجابة</span></div>
+              </div>
+            </details>
+            <details class="explain" id="explainBox">
+              <summary>اشرحلي بعد كده (Gemini) + ملف JSON</summary>
+              <div class="qbody">
+                <div class="row" id="aiKeyRow">
+                  <input class="mini-input" id="aiKey" type="password" placeholder="مفتاح Gemini API — بيتخزن على جهازك بس" />
+                  <button class="act ghost" id="btnSaveKey" style="flex:0 0 auto">حفظ</button>
+                </div>
+                <div class="row">
+                  <button class="act primary" id="btnExplainLast">اشرح آخر سؤال</button>
+                  <button class="act ghost" id="btnExplainAll">اشرح كل اللي عملته</button>
+                </div>
+                <div class="explain-out" id="explainOut">لسه مفيش شرح. حل سؤال، وبعدها اضغط «اشرح آخر سؤال».</div>
+                <div class="row">
+                  <button class="act ghost" id="btnCopyJson">انسخ JSON</button>
+                  <button class="act ghost" id="btnDownloadJson">نزّل JSON</button>
+                </div>
+                <div class="qstat"><span id="solvedCount">0 سؤال</span><span id="explainHint">الشرح بيتولد بعد الحل، مش بيحل مكانك</span></div>
               </div>
             </details>
           </section>
@@ -230,6 +270,13 @@ MR1.panel = {
 
     on('btnPick', 'click', () => this.startPicker());
     on('btnQueue', 'click', () => this.startQueue());
+    on('btnClipAppend', 'click', () => this.readClipboardOnce());
+    on('tClipWatch', 'change', (e) => this.toggleClipboardWatch(e.target.checked));
+    on('btnSaveKey', 'click', () => this.saveAiKey());
+    on('btnExplainLast', 'click', () => this.explainLast());
+    on('btnExplainAll', 'click', () => this.explainAll());
+    on('btnCopyJson', 'click', () => this.copyJson());
+    on('btnDownloadJson', 'click', () => this.downloadJson());
     on('btnQueueStop', 'click', () => this.stopQueue('اتوقف بطلبك'));
     const queueBox = this.el('queueBox');
     if (queueBox) {
@@ -287,6 +334,8 @@ MR1.panel = {
     });
     const delay = this.el('tDelay');
     if (delay) delay.value = String(s.stepDelay);
+    const watch = this.el('tClipWatch');
+    if (watch) watch.checked = s.clipboardWatch !== false;
   },
 
   async saveSettings(patch) {
@@ -368,6 +417,8 @@ MR1.panel = {
     if (this.bubble) this.bubble.style.display = 'none';
     this.renderMeta();
     this.renderSettings();
+    this.renderExplainHint();
+    if (this.settings && this.settings.clipboardWatch !== false) this.startClipboardWatch();
     if (!this.question) this.capture(false);
     const ta = this.el('answer');
     if (ta) ta.focus({ preventScroll: true });
@@ -411,6 +462,247 @@ MR1.panel = {
     btn.addEventListener('click', () => this.open());
     document.documentElement.appendChild(host);
     this.bubble = host;
+  },
+
+  /* ---------- الحافظة: الإجابة تدخل الطابور لوحدها ---------- */
+
+  async readClipboardOnce(silent) {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (!text || !text.trim()) {
+        if (!silent) this.log('الحافظة فاضية', 'dim');
+        return '';
+      }
+      this.appendToQueue(text);
+      return text.trim();
+    } catch (err) {
+      if (!silent) this.log('المتصفح منع قراءة الحافظة — دوس على الصفحة الأول', 'err');
+      return '';
+    }
+  },
+
+  appendToQueue(raw) {
+    const ta = this.el('queue');
+    const value = String(raw || '').trim();
+    if (!ta || !value) return false;
+
+    let current = ta.value.trim();
+    if (current && current.split('\n').some((line) => line.trim() === value)) return false;
+
+    const multiline = value.includes('\n');
+    const queueUsesSeparator = /\n\s*-{3,}\s*\n/.test(current);
+
+    // لو جاية إجابة كود متعدد الأسطر والطابور لسه سطور مفردة، نوحّد الصيغة لفاصل ---
+    if (multiline && current && !queueUsesSeparator) {
+      current = current
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .join('\n---\n');
+    }
+
+    const separator = !current ? '' : multiline || queueUsesSeparator ? '\n---\n' : '\n';
+    ta.value = `${current}${separator}${value}`;
+
+    // لو الطابور شغّال، الإجابة الجديدة تتضاف للدور الحالي
+    if (this.queueRunning && !this.queueItems.includes(value)) {
+      this.queueItems.push(value);
+    }
+
+    const count = this.parseQueue(ta.value).length;
+    this.setQueueStatus(this.queueRunning ? `بعبّي ${this.queueIndex + 1} / ${this.queueItems.length}` : 'جاهز', `${count} إجابة في الطابور`);
+    if (!this.queueRunning) this.log(`اتضافت إجابة من الحافظة (${count} في الطابور)`, 'dim');
+    return true;
+  },
+
+  toggleClipboardWatch(enabled) {
+    this.saveSettings({ clipboardWatch: !!enabled });
+    if (enabled) this.startClipboardWatch();
+    else this.stopClipboardWatch();
+    this.log(enabled ? 'بقيت باخد الإجابات من الحافظة لوحدها — انسخها وبس' : 'وقف التقاط الحافظة', enabled ? 'ok' : 'dim');
+  },
+
+  startClipboardWatch() {
+    if (this._clipTimer) return;
+    this._clipTimer = setInterval(async () => {
+      if (!this.settings || this.settings.clipboardWatch === false) return;
+      if (this._clipBusy) return;
+      this._clipBusy = true;
+      try {
+        const text = await navigator.clipboard.readText();
+        const value = (text || '').trim();
+        if (value && value !== this._lastClip) {
+          this._lastClip = value;
+          this.appendToQueue(value);
+        }
+      } catch (err) {
+        /* المحتوى مش في الفوكس أو الإذن مرفوض — بنحاول تاني بصمت */
+      } finally {
+        this._clipBusy = false;
+      }
+    }, 1300);
+  },
+
+  stopClipboardWatch() {
+    if (this._clipTimer) {
+      clearInterval(this._clipTimer);
+      this._clipTimer = null;
+    }
+  },
+
+  /* ---------- الشرح + JSON ---------- */
+
+  recordSolved(question, answer, mode) {
+    if (!answer) return;
+    this.solved.unshift({
+      q: MR1.truncate(MR1.clean(question || '(سؤال غير مقروء)'), 1200),
+      a: MR1.clean(answer),
+      mode: mode || 'none',
+      ts: Date.now(),
+      explanation: '',
+    });
+    this.solved = this.solved.slice(0, 60);
+    const counter = this.el('solvedCount');
+    if (counter) counter.textContent = `${this.solved.length} سؤال`;
+  },
+
+  saveAiKey() {
+    const input = this.el('aiKey');
+    const value = input ? input.value.trim() : '';
+    if (!value) {
+      this.log('الصق المفتاح الأول', 'err');
+      return;
+    }
+    this.saveSettings({ ai: { ...(this.settings.ai || {}), apiKey: value, provider: 'gemini' } });
+    if (input) input.value = '';
+    this.log('المفتاح اتحفظ على جهازك ✔', 'ok');
+    this.renderExplainHint();
+  },
+
+  renderExplainHint() {
+    const hint = this.el('explainHint');
+    const key = this.settings && this.settings.ai && this.settings.ai.apiKey;
+    if (hint) hint.textContent = key ? 'المفتاح محفوظ — الشرح شغال' : 'محتاج مفتاح Gemini للشرح';
+    const keyInput = this.el('aiKey');
+    if (keyInput) keyInput.placeholder = key ? 'مفتاح محفوظ ✓ — الصق غيره لو عايز تبدله' : 'مفتاح Gemini API — بيتخزن على جهازك بس';
+  },
+
+  buildExplainPrompt(entries) {
+    const body = entries
+      .map((entry, index) => `— سؤال ${index + 1} —\nالسؤال:\n${entry.q}\n\nإجابتي اللي سلمتها:\n${entry.a}`)
+      .join('\n\n');
+    return `انت مدرّس برمجة صبور، بتشرح بالعربي المصري البسيط والمباشر. الطالب حل الأسئلة دي على منصة تعلم برمجة، وخلّص، وعايز يفهم بعد كده.
+
+${body}
+
+المطلوب منك لكل سؤال (باختصار وبعناوين صغيرة):
+1) المفهوم أو الفكرة اللي السؤال بيقيسها.
+2) شرح ليه الإجابة دي صح — ولو فيها خطأ، قول الخطأ بالظبط وليه.
+3) نصيحة قصيرة تنفعه المرة الجاية.
+
+قواعد: ماتكتبش إجابة جديدة ولا تحل أسئلة تانية، ولو الإجابة ناقصة اشرح الناقص من غير ما تدّي الحل كامل. خليك مختصر وواضح.`;
+  },
+
+  setExplain(text) {
+    const out = this.el('explainOut');
+    if (out) out.textContent = text;
+    const box = this.el('explainBox');
+    if (box) box.open = true;
+  },
+
+  async runExplain(entries, label) {
+    const key = (this.settings && this.settings.ai && this.settings.ai.apiKey) || '';
+    if (!key) {
+      this.setExplain('محتاج تحط مفتاح Gemini الأول في الخانة اللي فوق.');
+      const input = this.el('aiKey');
+      if (input) input.focus();
+      return;
+    }
+    this.setExplain('بفكر… (ببعت السؤال وإجابتك للموديل)');
+    chrome.runtime.sendMessage({ type: 'mr1:ai-explain', prompt: this.buildExplainPrompt(entries) }, (res) => {
+      if (chrome.runtime.lastError) {
+        this.setExplain('خطأ: ' + chrome.runtime.lastError.message);
+        return;
+      }
+      if (!res || !res.ok) {
+        const reason = (res && res.reason) || 'غير معروف';
+        this.setExplain(
+          reason === 'no-key'
+            ? 'مفتاح Gemini مش متسجل — احفظه الأول.'
+            : `فشل الطلب: ${reason}`
+        );
+        this.log('الشرح فشل: ' + reason, 'err');
+        return;
+      }
+      this.setExplain(res.text);
+      entries.forEach((entry) => {
+        entry.explanation = res.text;
+      });
+      this.log(`الشرح جاهز — ${label}`, 'ok');
+    });
+  },
+
+  explainLast() {
+    const entry = this.solved[0];
+    if (!entry) {
+      this.setExplain('لسه ماحلّتش سؤال في الجلسة دي — عبّي إجابة الأول.');
+      return;
+    }
+    this.runExplain([entry], 'آخر سؤال');
+  },
+
+  explainAll() {
+    if (!this.solved.length) {
+      this.setExplain('لسه ماحلّتش أسئلة في الجلسة دي.');
+      return;
+    }
+    this.runExplain(this.solved.slice(0, 12), `${Math.min(this.solved.length, 12)} سؤال`);
+  },
+
+  exportJson() {
+    return JSON.stringify(
+      {
+        app: 'MR1',
+        version: MR1.VERSION,
+        exportedAt: new Date().toISOString(),
+        site: location.hostname,
+        url: location.href,
+        total: this.solved.length,
+        items: this.solved.map((entry) => ({
+          question: entry.q,
+          answer: entry.a,
+          mode: entry.mode,
+          solvedAt: new Date(entry.ts).toISOString(),
+          explanation: entry.explanation || '',
+        })),
+      },
+      null,
+      2
+    );
+  },
+
+  async copyJson() {
+    if (!this.solved.length) {
+      this.setExplain('مفيش حاجة أصدّرها لسه — حل سؤال الأول.');
+      return;
+    }
+    const ok = await MR1.copyText(this.exportJson());
+    this.log(ok ? 'JSON اتنسخ — الصقه في ملف أو في Note' : 'المتصفح منع النسخ', ok ? 'ok' : 'err');
+  },
+
+  downloadJson() {
+    if (!this.solved.length) {
+      this.setExplain('مفيش حاجة أصدّرها لسه — حل سؤال الأول.');
+      return;
+    }
+    const blob = new Blob([this.exportJson()], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `mr1-${location.hostname}-${Date.now()}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   },
 
   /** يحوّل نص الطابور لمصفوفة إجابات */
@@ -490,6 +782,7 @@ MR1.panel = {
       }
 
       this.queueIndex = position;
+      this.recordSolved(before, answer, result.detail && result.detail.mode ? result.detail.mode : 'none');
       if (result.after && result.after.question) {
         const nextText = result.after.question.text || '';
         this.question = result.after.question;
@@ -582,6 +875,7 @@ MR1.panel = {
           this.setStatus('التعبئة فشلت', 'err');
           return;
         }
+        this.recordSolved(questionText, answer, res.detail.mode);
         this.log(`اتعبّت (${MODE_AR[res.detail.mode] || res.detail.mode}${res.detail.matched ? ': ' + res.detail.matched.join(' / ') : ''})`, 'ok');
         if (res.next) {
           if (res.next.ok) this.log(res.next.dryRun ? `[تجريبي] زرار: ${res.next.label}` : `ضغطت: ${res.next.label}`, res.next.dryRun ? 'dim' : 'ok');
@@ -599,6 +893,7 @@ MR1.panel = {
       } else {
         const res = await MR1.runner.fill(this.profile, this.settings, answer, questionText);
         if (res.ok) {
+          this.recordSolved(questionText, answer, res.mode);
           this.log(`اتعبّت (${MODE_AR[res.mode] || res.mode}${res.matched ? ': ' + res.matched.join(' / ') : ''})`, 'ok');
           this.setStatus('اتعبّت ✔', 'ok');
         } else {

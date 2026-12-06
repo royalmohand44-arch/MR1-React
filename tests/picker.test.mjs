@@ -71,6 +71,8 @@ const context = vm.createContext({
   console,
   setTimeout,
   clearTimeout,
+  setInterval,
+  clearInterval,
 });
 
 for (const file of ['core.js', 'profiles.js', 'extract.js', 'fill.js', 'click.js', 'picker.js']) {
@@ -158,4 +160,4 @@ await check('الإنهاء بيشيل الشريط ويرجّع العنصر ل
 });
 
 console.log(`\n${passed} نجحت، ${failures.length} فشلت\n`);
-if (failures.length) process.exit(1);
+process.exit(failures.length ? 1 : 0);

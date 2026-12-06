@@ -20,6 +20,7 @@ MR1.DEFAULT_SETTINGS = {
   confirmSubmit: true,
   autoCaptureNext: true,
   copyQuestion: true,
+  clipboardWatch: true,
   dryRun: false,
   dashboardUrl: '',
   ai: { provider: 'gemini', apiKey: '', model: 'gemini-2.0-flash' },

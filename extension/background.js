@@ -58,6 +58,44 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   return undefined;
 });
 
+/* ---------- شرح بالذكاء الاصطناعي (Gemini) بمفتاح المستخدم ---------- */
+const DEFAULT_MODEL = 'gemini-2.0-flash';
+
+async function explainWithGemini(prompt) {
+  const { [KEYS.settings]: settings = {} } = await chrome.storage.local.get(KEYS.settings);
+  const ai = settings.ai || {};
+  const key = String(ai.apiKey || '').trim();
+  if (!key) return { ok: false, reason: 'no-key' };
+  const model = String(ai.model || DEFAULT_MODEL).trim();
+
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(key)}`;
+  const body = {
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+    generationConfig: { temperature: 0.4, maxOutputTokens: 1024 },
+  };
+
+  const res = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    return { ok: false, reason: (data && data.error && data.error.message) || `HTTP ${res.status}` };
+  }
+  const parts = (data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts) || [];
+  const text = parts.map((p) => p.text || '').join('').trim();
+  return text ? { ok: true, text } : { ok: false, reason: 'رد فاضي من الموديل' };
+}
+
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (!msg || msg.type !== 'mr1:ai-explain') return undefined;
+  explainWithGemini(String(msg.prompt || ''))
+    .then(sendResponse)
+    .catch((err) => sendResponse({ ok: false, reason: String((err && err.message) || err) }));
+  return true;
+});
+
 chrome.commands.onCommand.addListener(async (command) => {
   if (command !== 'toggle-panel') return;
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
