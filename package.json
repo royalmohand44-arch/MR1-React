@@ -1,0 +1,33 @@
+{
+  "name": "mr1-react",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "MR1 — مساعد حل واختبار: إضافة متصفح + لوحة تحكم",
+  "scripts": {
+    "predev": "node scripts/sync-extension.mjs",
+    "dev": "vite",
+    "prebuild": "node scripts/sync-extension.mjs",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "sync:ext": "node scripts/sync-extension.mjs",
+    "pack:ext": "node scripts/pack-extension.mjs",
+    "test": "node --experimental-vm-modules tests/engine.test.mjs && node --experimental-vm-modules tests/panel.test.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.4",
+    "jszip": "^3.10.1",
+    "lucide-react": "^0.451.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "^18.3.11",
+    "@types/react-dom": "^18.3.1",
+    "@vitejs/plugin-react": "^4.3.2",
+    "jsdom": "^31.0.1",
+    "typescript": "^5.6.3",
+    "vite": "^5.4.9"
+  }
+}

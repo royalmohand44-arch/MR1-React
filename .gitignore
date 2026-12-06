@@ -1,0 +1,11 @@
+node_modules
+dist
+dist-ssr
+public/extension
+public/mr1-extension.zip
+*.local
+.env
+.env.*
+.DS_Store
+.vercel
+.vite

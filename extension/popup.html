@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MR1</title>
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <span class="logo">MR1</span>
+      <div class="headtext">
+        <strong>مساعد الحل</strong>
+        <span id="version">v1.0.0</span>
+      </div>
+      <span id="dot" class="dot"></span>
+    </header>
+
+    <section class="card">
+      <div class="row space">
+        <div>
+          <div class="caption">الموقع الحالي</div>
+          <div id="host" class="value">—</div>
+        </div>
+        <div>
+          <div class="caption">الملف المستخدم</div>
+          <div id="profile" class="value">—</div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card switches">
+      <label class="switch">
+        <input type="checkbox" id="enabled" />
+        <span>تشغيل MR1 على كل المواقع</span>
+      </label>
+      <label class="switch">
+        <input type="checkbox" id="bubble" />
+        <span>إظهار الزرار العائم</span>
+      </label>
+      <label class="switch">
+        <input type="checkbox" id="autoOpen" />
+        <span>افتح اللوحة تلقائي على الموقع ده</span>
+      </label>
+    </section>
+
+    <div class="actions">
+      <button id="openPanel" class="primary">افتح اللوحة على الصفحة</button>
+      <button id="dashboard" class="ghost">لوحة التحكم</button>
+    </div>
+
+    <section class="card">
+      <div class="caption">آخر العمليات</div>
+      <div id="stats" class="stats">—</div>
+    </section>
+
+    <section class="card">
+      <div class="caption">ملفات المواقع</div>
+      <div class="inline">
+        <button id="importProfiles" class="mini">استيراد JSON</button>
+        <button id="exportProfiles" class="mini ghost">تصدير</button>
+      </div>
+      <input id="profileFile" type="file" accept="application/json,.json" hidden />
+    </section>
+
+    <section id="dashSetup" class="card hidden">
+      <div class="caption">رابط لوحة التحكم (Vercel)</div>
+      <div class="inline">
+        <input id="dashUrl" type="url" placeholder="https://your-app.vercel.app" />
+        <button id="saveDash" class="mini">حفظ</button>
+      </div>
+    </section>
+
+    <footer>
+      <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> فتح/غلق اللوحة
+    </footer>
+
+    <script src="popup.js"></script>
+  </body>
+</html>
