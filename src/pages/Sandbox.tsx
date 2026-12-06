@@ -180,6 +180,20 @@ export default function Sandbox() {
 
   return (
     <>
+      <section className="card tight" style={{ borderColor: 'rgba(16,185,129,0.35)' }}>
+        <div className="row" style={{ gap: 10, alignItems: 'flex-start' }}>
+          <MousePointerClick size={18} color="#6ee7b7" style={{ flex: '0 0 auto', marginTop: 3 }} />
+          <div>
+            <strong className="small">أسرع طريقة لضبط QUREO — من غير ما تنسخ HTML</strong>
+            <p className="small muted" style={{ marginTop: 3 }}>
+              افتح صفحة الدرس على <span className="mono">me-portal.qureo.education</span> ← لوحة MR1 ← زرار{' '}
+              <b>🎯 التقاط العناصر</b> ← اضغط على: السؤال، محرر الكود أو فراغ «أكمل الكود»، الاختيارات، «次へ»، «送信».
+              كل ضغطة بتتحفظ في ملف الموقع فورًا، واللوحة بتستخدمه على طول.
+            </p>
+          </div>
+        </div>
+      </section>
+
       <section className="card">
         <div className="card-head">
           <FlaskConical size={18} color="#a5b4fc" />

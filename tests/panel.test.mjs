@@ -75,7 +75,7 @@ const context = vm.createContext({
   clearTimeout,
 });
 
-for (const file of ['core.js', 'profiles.js', 'extract.js', 'fill.js', 'click.js', 'runner.js', 'panel.js']) {
+for (const file of ['core.js', 'profiles.js', 'extract.js', 'fill.js', 'click.js', 'runner.js', 'picker.js', 'panel.js']) {
   vm.runInContext(lib(file), context, { filename: file });
 }
 
@@ -156,6 +156,23 @@ await check('إدخال فاضي مابيسببش ضغط ولا كسر', async (
   await MR1.panel.doFill(false);
   const status = MR1.panel.host.shadowRoot.getElementById('statusText').textContent;
   assert(status.includes('الصق') || status.includes('اكتب'), `الحالة: ${status}`);
+});
+
+await check('زرار ⚡ الوضع السريع بيقلل التأخير', async () => {
+  const btn = MR1.panel.host.shadowRoot.getElementById('btnFast');
+  MR1.panel.settings = { ...MR1.panel.settings, stepDelay: 420 }; // اختبار سابق غيّر القيمة
+  btn.click();
+  await settle(60);
+  const saved = (store.mr1_settings || {});
+  assert(Number(saved.stepDelay) === 120, `التأخير: ${saved.stepDelay}`);
+});
+
+await check('زرار 🎯 بيفتح وضع الالتقاط ويخفي اللوحة', async () => {
+  MR1.panel.host.shadowRoot.getElementById('btnPick').click();
+  await settle(60);
+  assert(MR1.picker.active, 'وضع الالتقاط مش نشط');
+  assert(MR1.panel.host.style.display === 'none', 'اللوحة لسه ظاهرة');
+  MR1.picker.stop();
 });
 
 await check('الإغلاق والفتح تاني بيفضل شغال', async () => {

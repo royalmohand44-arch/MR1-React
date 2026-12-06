@@ -1,7 +1,7 @@
 {
   "name": "mr1-react",
   "private": true,
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "description": "MR1 — مساعد حل واختبار: إضافة متصفح + لوحة تحكم",
   "scripts": {
@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "sync:ext": "node scripts/sync-extension.mjs",
     "pack:ext": "node scripts/pack-extension.mjs",
-    "test": "node --experimental-vm-modules tests/engine.test.mjs && node --experimental-vm-modules tests/panel.test.mjs"
+    "test": "node --experimental-vm-modules tests/engine.test.mjs && node --experimental-vm-modules tests/panel.test.mjs && node --experimental-vm-modules tests/picker.test.mjs"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.45.4",

@@ -2,7 +2,14 @@
 (() => {
   if (globalThis.__mr1Loaded) return;
   globalThis.__mr1Loaded = true;
-  if (window.top !== window) return;
+
+  const isTopFrame = window.top === window;
+  // بعض المنصات بتحط الدرس جوه iframe — بنشتغل فيه بس لو فيه محتوى فعلي
+  const frameHasContent = () =>
+    !!document.querySelector(
+      'textarea, [contenteditable="true"], input[type="text"], input[type="radio"], input[type="checkbox"], .monaco-editor, .CodeMirror, .cm-content'
+    );
+  if (!isTopFrame && !frameHasContent()) return;
 
   const boot = async () => {
     let settings = await MR1.loadSettings();
@@ -74,6 +81,7 @@
 
   /* ---------- جسر المزامنة مع لوحة التحكم (نفس الصفحة) ---------- */
   window.addEventListener('message', async (event) => {
+    if (!isTopFrame) return;
     if (event.source !== window) return;
     const data = event.data;
     if (!data || data.source !== 'mr1-dashboard') return;

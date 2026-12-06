@@ -90,6 +90,39 @@ MR1.DEFAULT_PROFILES = [
     optionLetters: 'ABCDEFGH',
   },
   {
+    id: 'qureo',
+    name: 'QUREO — me-portal',
+    urlPattern: 'me-portal.qureo.education/*',
+    questionSelectors: [
+      '[class*="question"]',
+      '[class*="Question"]',
+      '[class*="problem"]',
+      '[class*="Problem"]',
+      '[class*="statement"]',
+      '[class*="mission"]',
+      '[class*="task"]',
+      '[class*="lesson"] h1, [class*="lesson"] h2, [class*="lesson"] h3, [class*="lesson"] p',
+      'main h1, main h2, main h3, main p',
+    ],
+    answerInputSelectors: [
+      '.monaco-editor',
+      '.CodeMirror',
+      '.cm-content[contenteditable="true"]',
+      'textarea',
+      '[class*="blank"] input',
+      '[class*="code"] input[type="text"]',
+      'input[type="text"]',
+      '[contenteditable="true"]',
+    ],
+    optionSelectors: ['input[type="radio"]', 'input[type="checkbox"]', '[role="radio"]', '[role="checkbox"]', 'label'],
+    nextButtonSelectors: ['button[class*="next"]', '[class*="next"] button', '[class*="Next"]'],
+    submitButtonSelectors: ['button[type="submit"]', 'button[class*="submit"]', '[class*="submit"] button', '[class*="answer"] button'],
+    nextTexts: ['次へ', 'つぎへ', 'つぎの問題', '次の問題', 'すすむ', 'もどる', 'Next', 'Continue', 'التالي', 'next', 'متابعة'],
+    submitTexts: ['送信', '提出', '回答する', '回答', '決定', 'かくてい', 'こたえあわせ', '答え合わせ', 'Check', 'Submit', 'Send', 'إرسال', 'تسليم', 'تحقق', 'تأكيد'],
+    codeMode: 'auto',
+    optionLetters: 'ABCDEFGH',
+  },
+  {
     id: 'sololearn',
     name: 'Sololearn',
     urlPattern: 'sololearn.com/*',
@@ -132,7 +165,97 @@ MR1.loadProfiles = async () => {
   const stored = (await MR1.get(MR1.KEYS.profiles))[MR1.KEYS.profiles];
   const custom = Array.isArray(stored) ? stored : [];
   // الملفات المدمجة بتتحدّث مع كل إصدار، والمخصّصة بتفضل زي ما هي.
-  return [...MR1.DEFAULT_PROFILES, ...custom.filter((p) => p && p.id && !MR1.DEFAULT_PROFILES.some((d) => d.id === p.id))];
+  // المخصّصة الأول: لو عدّلت ملف موقع، تعديلك يكسب على المدمج
+  return [...custom.filter((p) => p && p.id && !MR1.DEFAULT_PROFILES.some((d) => d.id === p.id)), ...MR1.DEFAULT_PROFILES];
+};
+
+MR1.loadCustomProfiles = async () => {
+  const stored = (await MR1.get(MR1.KEYS.profiles))[MR1.KEYS.profiles];
+  return Array.isArray(stored) ? stored.filter((p) => p && p.id) : [];
+};
+
+MR1.saveCustomProfiles = (list) => MR1.set({ [MR1.KEYS.profiles]: list });
+
+/** يحفظ ملف موقع (إضافة أو تحديث) ويرجّعه */
+MR1.persistSiteProfile = async (profile) => {
+  const custom = await MR1.loadCustomProfiles();
+  const next = custom.some((p) => p.id === profile.id)
+    ? custom.map((p) => (p.id === profile.id ? profile : p))
+    : [...custom, profile];
+  await MR1.saveCustomProfiles(next);
+  return profile;
+};
+
+/** يبني selector وحيد للعنصر (نسخة مصغّرة من اللي في اللوحة) */
+MR1.cssSelectorFor = (el) => {
+  if (!el || el.nodeType !== 1) return '';
+  const doc = el.ownerDocument;
+  const escape = (v) => (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(v) : String(v).replace(/([^\w-])/g, '\\$1'));
+  const unique = (selector) => {
+    try {
+      return doc.querySelectorAll(selector).length === 1;
+    } catch (err) {
+      return false;
+    }
+  };
+  const tag = el.tagName.toLowerCase();
+
+  if (el.id && /^[A-Za-z][\w-]*$/.test(el.id)) {
+    const sel = '#' + escape(el.id);
+    if (unique(sel)) return sel;
+  }
+
+  for (const attr of ['data-testid', 'data-test', 'data-qa', 'data-automation-id', 'name', 'aria-label']) {
+    const value = el.getAttribute(attr);
+    if (!value || value.length > 80) continue;
+    const sel = `${tag}[${attr}="${String(value).replace(/["\\]/g, '\\$&')}"]`;
+    if (unique(sel)) return sel;
+    const short = `[${attr}="${String(value).replace(/["\\]/g, '\\$&')}"]`;
+    if (unique(short)) return short;
+  }
+
+  const stable = (cls) => cls.length > 1 && cls.length < 40 && /^[A-Za-z_-][\w-]*$/.test(cls) && !/\d{4,}/.test(cls);
+  const classes = Array.from(el.classList || []).filter(stable).slice(0, 2);
+  if (classes.length) {
+    const sel = `${tag}.${classes.map(escape).join('.')}`;
+    if (unique(sel)) return sel;
+  }
+
+  const parts = [];
+  let node = el;
+  let depth = 0;
+  while (node && node.nodeType === 1 && depth < 6) {
+    let part = node.tagName.toLowerCase();
+    const parent = node.parentElement;
+    if (parent) {
+      const siblings = Array.from(parent.children).filter((c) => c.tagName === node.tagName);
+      if (siblings.length > 1) part += `:nth-of-type(${siblings.indexOf(node) + 1})`;
+    }
+    parts.unshift(part);
+    const candidate = parts.join(' > ');
+    if (unique(candidate)) return candidate;
+    node = parent;
+    depth += 1;
+  }
+  return parts.join(' > ') || tag;
+};
+
+/** يقترح خانة الالتقاط حسب نوع العنصر */
+MR1.suggestSlot = (el) => {
+  if (!el) return 'questionSelectors';
+  const tag = el.tagName.toLowerCase();
+  const type = (el.getAttribute('type') || '').toLowerCase();
+  const role = (el.getAttribute('role') || '').toLowerCase();
+  const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+  if (tag === 'textarea' || el.isContentEditable) return 'answerInputSelectors';
+  if (tag === 'input' && (type === 'radio' || type === 'checkbox')) return 'optionSelectors';
+  if (role === 'radio' || role === 'checkbox') return 'optionSelectors';
+  if (el.classList && (el.classList.contains('monaco-editor') || el.classList.contains('CodeMirror') || el.classList.contains('cm-content'))) return 'answerInputSelectors';
+  if (tag === 'input' || tag === 'select') return 'answerInputSelectors';
+  if (/(送信|提出|回答|決定|submit|send|check|إرسال|تسليم|تحقق)/i.test(text) && text.length < 24) return 'submitButtonSelectors';
+  if (/(次へ|つぎ|すすむ|next|continue|التالي|متابعة)/i.test(text) && text.length < 24) return 'nextButtonSelectors';
+  if (tag === 'button' || role === 'button') return 'nextButtonSelectors';
+  return 'questionSelectors';
 };
 
 MR1.clearProfilesCache = () => {

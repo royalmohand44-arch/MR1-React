@@ -284,5 +284,117 @@ console.log('\nMR1 — محرّك الاستخراج والتعبئة\n');
   });
 }
 
+
+/* ---------- QUREO ---------- */
+const QUREO_MCQ = `<!doctype html><html lang="ja"><body>
+  <div class="lesson">
+    <div class="question">次のコードの実行結果として正しいものはどれ？ print(1 + 2)</div>
+    <div class="choices">
+      <label><input type="radio" name="a" value="1"> A) 12</label>
+      <label><input type="radio" name="a" value="2"> B) 3</label>
+      <label><input type="radio" name="a" value="3"> C) 123</label>
+    </div>
+    <button class="btn-next">次へ</button>
+    <button class="btn-submit">送信</button>
+  </div>
+</body></html>`;
+
+const QUREO_BLANKS = `<!doctype html><html lang="ja"><body>
+  <div class="lesson">
+    <div class="question">空欄を埋めてコードを完成させよう</div>
+    <div class="code-block">
+      <pre>let total = <input type="text">;
+console.log(<input type="text">);</pre>
+    </div>
+    <button class="btn-next">次へ</button>
+  </div>
+</body></html>`;
+
+{
+  const { MR1, document } = makeWorld(QUREO_MCQ, 'https://me-portal.qureo.education/lesson/42');
+  const qureo = MR1.DEFAULT_PROFILES.find((p) => p.id === 'qureo');
+
+  check('ملف QUREO بيتختار تلقائيًا لرابط me-portal', () => {
+    const picked = MR1.pickProfile(MR1.DEFAULT_PROFILES, 'https://me-portal.qureo.education/lesson/42');
+    eq(picked.id, 'qureo');
+  });
+
+  check('يقرأ السؤال الياباني', () => {
+    const res = MR1.extractQuestion(qureo);
+    assert(res.text.includes('1 + 2'), `نص غير متوقع: ${res.text}`);
+    eq(res.options.length, 3, 'عدد الاختيارات');
+  });
+
+  check('بيلاقي زرار «次へ» (التالي)', () => {
+    const found = MR1.findButton('next', qureo);
+    assert(found && found.el.textContent.includes('次へ'), `اختار: ${found && found.el.textContent}`);
+  });
+
+  check('بيلاقي زرار «送信» (الإرسال) مش التالي', () => {
+    const found = MR1.findButton('submit', qureo);
+    assert(found && found.el.textContent.includes('送信'), `اختار: ${found && found.el.textContent}`);
+  });
+
+  check('اختيار B على QUREO', () => {
+    const res = MR1.fillAnswer('B', qureo);
+    eq(res.mode, 'option');
+    assert(document.querySelectorAll('input[type="radio"]')[1].checked, 'الاختيار B مش متعلّم');
+  });
+
+  check('suggestSlot بيعرف زرار الإرسال الياباني', () => {
+    const submitBtn = Array.from(document.querySelectorAll('button')).find((b) => b.textContent.includes('送信'));
+    eq(MR1.suggestSlot(submitBtn), 'submitButtonSelectors');
+  });
+}
+
+{
+  const { MR1, document } = makeWorld(QUREO_BLANKS, 'https://me-portal.qureo.education/lesson/43');
+  const qureo = MR1.DEFAULT_PROFILES.find((p) => p.id === 'qureo');
+
+  check('بيلاقي فراغين «أكمل الكود»', () => {
+    eq(MR1.findBlankInputs().length, 2);
+  });
+
+  check('بيوزّع سطرين على الفراغين بالترتيب', () => {
+    const res = MR1.fillAnswer('7\ntotal', qureo);
+    eq(res.mode, 'blanks', 'mode');
+    const inputs = document.querySelectorAll('input[type="text"]');
+    eq([inputs[0].value, inputs[1].value], ['7', 'total'], 'قيم الفراغات');
+  });
+
+  check('سطر واحد على فراغين بيستخدم الفراغ الأول', () => {
+    const inputs = document.querySelectorAll('input[type="text"]');
+    inputs.forEach((i) => { i.value = ''; });
+    const res = MR1.fillBlanks('total');
+    assert(res === null, 'مفروض ميرجّعش توزيع لسطر واحد');
+    const single = MR1.fillAnswer('return total', qureo);
+    assert(single.ok, 'التعبئة فشلت');
+    assert(inputs[0].value.includes('total'), `القيمة: ${inputs[0].value}`);
+  });
+}
+
+{
+  const { MR1 } = makeWorld(QUREO_MCQ, 'https://me-portal.qureo.education/lesson/44');
+
+  check('ملف الموقع المخصّص بيكسب على المدمج', () => {
+    const custom = {
+      id: 'site_me_portal',
+      name: 'موقعي',
+      urlPattern: 'me-portal.qureo.education/*',
+      questionSelectors: ['.my-question'],
+      answerInputSelectors: [],
+      optionSelectors: [],
+      nextButtonSelectors: [],
+      submitButtonSelectors: [],
+      nextTexts: [],
+      submitTexts: [],
+      codeMode: 'auto',
+      optionLetters: 'ABCDEFGH',
+    };
+    const picked = MR1.pickProfile([custom, ...MR1.DEFAULT_PROFILES], 'https://me-portal.qureo.education/lesson/44');
+    eq(picked.id, 'site_me_portal');
+  });
+}
+
 console.log(`\n${passed} نجحت، ${failures.length} فشلت\n`);
 if (failures.length) process.exit(1);

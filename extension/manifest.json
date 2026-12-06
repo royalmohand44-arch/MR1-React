@@ -1,11 +1,18 @@
 {
   "manifest_version": 3,
   "name": "MR1 — مساعد الحل التلقائي",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "يقرأ السؤال من أي منصة، يلصق إجابتك، يختار الاختيار الصح، ويضغط الأزرار بدالك.",
   "minimum_chrome_version": "102",
-  "permissions": ["storage", "activeTab", "tabs", "scripting"],
-  "host_permissions": ["<all_urls>"],
+  "permissions": [
+    "storage",
+    "activeTab",
+    "tabs",
+    "scripting"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
   "background": {
     "service_worker": "background.js"
   },
@@ -15,7 +22,9 @@
   },
   "content_scripts": [
     {
-      "matches": ["<all_urls>"],
+      "matches": [
+        "<all_urls>"
+      ],
       "js": [
         "lib/core.js",
         "lib/profiles.js",
@@ -23,11 +32,12 @@
         "lib/fill.js",
         "lib/click.js",
         "lib/runner.js",
+        "lib/picker.js",
         "lib/panel.js",
         "content.js"
       ],
       "run_at": "document_idle",
-      "all_frames": false
+      "all_frames": true
     }
   ],
   "commands": {

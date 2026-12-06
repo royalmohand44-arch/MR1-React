@@ -189,6 +189,82 @@ MR1.clickOption = (option) => {
   return true;
 };
 
+/** يلاقي فراغات «أكمل الكود» (أكتر من input فاضي في نفس الحاوية) */
+MR1.findBlankInputs = () => {
+  const selectors = [
+    '.blank input',
+    'input.blank',
+    '[class*="blank"] input[type="text"]',
+    'code input[type="text"]',
+    'pre input[type="text"]',
+    '[class*="code"] input[type="text"]',
+    '[class*="editor"] input[type="text"]',
+    'input[type="text"]',
+  ];
+
+  for (const selector of selectors) {
+    let nodes;
+    try {
+      nodes = Array.from(document.querySelectorAll(selector));
+    } catch (err) {
+      continue;
+    }
+    nodes = nodes.filter((el) => MR1.visible(el) && !el.disabled && !el.readOnly);
+    if (nodes.length < 2) continue;
+
+    // لازم يكونوا جوّه حاوية واحدة (كود واحد) مش فورم عام على الصفحة
+    const common = MR1.commonAncestor(nodes);
+    if (!common || common === document.body) continue;
+
+    // ترتيب الـ DOM هو المرجع لترتيب الفراغات في الكود
+    return nodes;
+  }
+  return [];
+};
+
+MR1.commonAncestor = (nodes) => {
+  if (!nodes.length) return null;
+  let node = nodes[0].parentElement;
+  let depth = 0;
+  while (node && depth < 8) {
+    if (nodes.every((n) => node.contains(n))) return node;
+    node = node.parentElement;
+    depth += 1;
+  }
+  return null;
+};
+
+/** يوزّع أسطر الإجابة على الفراغات بالترتيب */
+MR1.fillBlanks = (text) => {
+  const blanks = MR1.findBlankInputs();
+  if (!blanks.length) return null;
+
+  const lines = String(text)
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  if (!lines.length) return null;
+
+  if (blanks.length === 1) {
+    MR1.setNativeValue(blanks[0], lines.join(' '));
+    return { ok: true, mode: 'blanks', target: 'فراغ واحد', matched: [MR1.truncate(lines.join(' '), 60)] };
+  }
+
+  if (lines.length < 2) return null;
+
+  const count = Math.min(blanks.length, lines.length);
+  for (let i = 0; i < count; i += 1) {
+    MR1.setNativeValue(blanks[i], lines[i]);
+  }
+  return {
+    ok: true,
+    mode: 'blanks',
+    target: `${count} فراغ`,
+    matched: lines.slice(0, count).map((l) => MR1.truncate(l, 30)),
+  };
+};
+
 MR1.fillAnswer = (raw, profile) => {
   const answer = MR1.parseAnswer(raw);
   if (answer.kind === 'empty') return { ok: false, reason: 'مفيش إجابة' };
@@ -240,13 +316,19 @@ MR1.fillAnswer = (raw, profile) => {
     }
   }
 
-  // 3) كود
+  // 3) فراغات «أكمل الكود»
+  if (answer.kind === 'code' || answer.kind === 'text') {
+    const blanks = MR1.fillBlanks(answer.text);
+    if (blanks && blanks.ok && blanks.target !== 'فراغ واحد') return blanks;
+  }
+
+  // 4) كود
   if (answer.code) {
     const res = MR1.fillCode(answer.text);
     if (res.ok) return { ok: true, mode: 'code', target: res.target };
   }
 
-  // 4) مربع نص عادي
+  // 5) مربع نص عادي
   const { textarea, editable } = MR1.findCodeEditor(profile);
   if (textarea) {
     MR1.setNativeValue(textarea, answer.text);
@@ -257,7 +339,7 @@ MR1.fillAnswer = (raw, profile) => {
     return { ok: true, mode: 'text', target: 'contenteditable' };
   }
 
-  // 5) آخر محاولة: أي input نصي ظاهر
+  // 6) آخر محاولة: أي input نصي ظاهر
   const anyInput = Array.from(document.querySelectorAll('input[type="text"], input[type="search"], textarea')).find(MR1.visible);
   if (anyInput) {
     MR1.setNativeValue(anyInput, answer.text);

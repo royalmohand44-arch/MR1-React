@@ -28,15 +28,23 @@ MR1.readOptions = (profile) => {
 
   const elements = MR1.queryAll(selectors).filter(MR1.visible);
   const options = [];
+  const seenInputs = new Set();
+  const seenEls = new Set();
+
   for (const el of elements) {
-    const text = MR1.labelOf(el);
+    if (seenEls.has(el)) continue;
+    const input = el.matches('input, [role="radio"], [role="checkbox"]')
+      ? el
+      : el.querySelector('input[type="radio"], input[type="checkbox"], [role="radio"], [role="checkbox"]');
+    const key = input || el;
+    if (seenInputs.has(key)) continue; // الاختيار نفسه اتقرأ قبل كده (input + label)
+
+    const text = MR1.labelOf(el) || MR1.clean(el.innerText || el.textContent);
     if (!text || text.length > 400) continue;
-    if (options.some((o) => o.el === el)) continue;
-    options.push({
-      el,
-      input: el.matches('input, [role="radio"], [role="checkbox"]') ? el : el.querySelector('input[type="radio"], input[type="checkbox"]'),
-      text,
-    });
+
+    seenInputs.add(key);
+    seenEls.add(el);
+    options.push({ el, input, text });
   }
   return options;
 };

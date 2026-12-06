@@ -3,6 +3,15 @@
 // فالـ const المتكرر بيكسر التحميل (Identifier has already been declared).
 var MR1 = (globalThis.MR1 = globalThis.MR1 || {});
 
+const MODE_AR = {
+  option: 'اختيار',
+  'option-text': 'مطابقة نص',
+  text: 'نص',
+  code: 'كود',
+  blanks: 'فراغات كود',
+  none: '—',
+};
+
 MR1.PANEL_CSS = `
 :host { all: initial; }
 * { box-sizing: border-box; font-family: "Segoe UI", "Cairo", "Noto Kufi Arabic", system-ui, -apple-system, sans-serif; }
@@ -56,6 +65,9 @@ button.act.primary { background: linear-gradient(135deg,#6366f1,#4f46e5); }
 button.act.green { background: linear-gradient(135deg,#10b981,#059669); }
 button.act.ghost { background: rgba(255,255,255,0.08); color: #d7dbef; }
 button.act:hover:not(:disabled) { filter: brightness(1.12); }
+.quick { display: flex; gap: 6px; margin-top: 6px; }
+.quick button { flex: 1; font-size: 11px; padding: 6px 6px; }
+button.act.warn { background: rgba(245,158,11,.16); color: #fcd38d; border: 1px solid rgba(245,158,11,.35); }
 .toggles { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 8px; font-size: 11px; color: #a9b0c9; }
 .toggles label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
 .toggles input[type="checkbox"] { accent-color: #6366f1; width: 13px; height: 13px; }
@@ -131,6 +143,10 @@ MR1.panel = {
               <button class="act green" id="btnFillNext">تعبئة + التالي</button>
               <button class="act ghost" id="btnSubmit">إرسال</button>
             </div>
+            <div class="quick">
+              <button class="act warn" id="btnPick" title="تضغط على عناصر الصفحة والأداة تولّد الـ selectors وتحفظها">🎯 التقاط العناصر</button>
+              <button class="act ghost" id="btnFast" title="الوضع السريع: تأخير 120ms + التالي تلقائي">⚡ وضع سريع</button>
+            </div>
           </section>
           <section class="toggles">
             <label><input type="checkbox" id="tAutoNext"> روح للي بعده تلقائي</label>
@@ -191,6 +207,9 @@ MR1.panel = {
         this.doFill(true);
       }
     });
+
+    on('btnPick', 'click', () => this.startPicker());
+    on('btnFast', 'click', () => this.fastMode());
 
     on('tAutoNext', 'change', (e) => this.saveSettings({ autoCaptureNext: e.target.checked }));
     on('tConfirm', 'change', (e) => this.saveSettings({ confirmSubmit: e.target.checked }));
@@ -365,6 +384,27 @@ MR1.panel = {
     this.bubble = host;
   },
 
+  /** يفتح وضع الالتقاط ويحدّث الملف بعد كل عنصر */
+  startPicker() {
+    if (!MR1.picker) {
+      this.log('ملف الالتقاط مش محمّل — أعد تحميل الصفحة', 'err');
+      return;
+    }
+    this.host.style.display = 'none';
+    this.log('وضع الالتقاط: اضغط على السؤال، الكود، الاختيارات، الأزرار', 'dim');
+    MR1.picker.start((profile) => {
+      this.profile = profile;
+      this.renderMeta();
+    });
+  },
+
+  /** وضع سريع: تأخير قليل + التقاط السؤال اللي بعده تلقائي */
+  async fastMode() {
+    const isFast = (this.settings.stepDelay || 0) <= 150;
+    await this.saveSettings({ stepDelay: isFast ? 420 : 120, autoCaptureNext: true });
+    this.log(isFast ? 'رجع للوضع العادي' : 'وضع سريع: 120ms + التالي تلقائي', 'ok');
+  },
+
   async capture(announce) {
     if (this.busy) return;
     this.busy = true;
@@ -407,7 +447,7 @@ MR1.panel = {
           this.setStatus('التعبئة فشلت', 'err');
           return;
         }
-        this.log(`اتعبّت (${res.detail.mode}${res.detail.matched ? ': ' + res.detail.matched.join(' / ') : ''})`, 'ok');
+        this.log(`اتعبّت (${MODE_AR[res.detail.mode] || res.detail.mode}${res.detail.matched ? ': ' + res.detail.matched.join(' / ') : ''})`, 'ok');
         if (res.next) {
           if (res.next.ok) this.log(res.next.dryRun ? `[تجريبي] زرار: ${res.next.label}` : `ضغطت: ${res.next.label}`, res.next.dryRun ? 'dim' : 'ok');
           else this.log(res.next.reason || 'مالقيتش زرار التالي', 'err');
@@ -424,7 +464,7 @@ MR1.panel = {
       } else {
         const res = await MR1.runner.fill(this.profile, this.settings, answer, questionText);
         if (res.ok) {
-          this.log(`اتعبّت (${res.mode}${res.matched ? ': ' + res.matched.join(' / ') : ''})`, 'ok');
+          this.log(`اتعبّت (${MODE_AR[res.mode] || res.mode}${res.matched ? ': ' + res.matched.join(' / ') : ''})`, 'ok');
           this.setStatus('اتعبّت ✔', 'ok');
         } else {
           this.log(`التعبئة فشلت: ${res.reason}`, 'err');

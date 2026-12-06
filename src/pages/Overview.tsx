@@ -10,6 +10,7 @@ import {
   Puzzle,
   RefreshCw,
   ShieldCheck,
+  Zap,
   Sparkles,
 } from 'lucide-react';
 import { useStore } from '../lib/store';
@@ -231,6 +232,33 @@ export default function Overview({ extensionOnline, onNavigate }: Props) {
           </div>
         </section>
       </div>
+
+      <section className="card">
+        <div className="card-head">
+          <Sparkles size={18} color="#6ee7b7" />
+          <div>
+            <h2>QUREO me-portal — الإعداد الموصى به</h2>
+            <p>الملف المدمج «QUREO — me-portal» بيتفعّل تلقائي على <span className="mono">me-portal.qureo.education</span>.</p>
+          </div>
+          <div className="actions">
+            <button type="button" className="btn ghost sm" onClick={() => onNavigate('sandbox')}>
+              <FlaskConical size={13} /> ضبط الـ Selectors
+            </button>
+          </div>
+        </div>
+        <div className="grid two">
+          <div className="stack small muted">
+            <div className="row"><CheckCircle2 size={14} color="#34d399" /><span><b>أكمل الكود:</b> لو الصفحة فيها أكتر من فراغ، بنوزّع أسطر إجابتك عليهم بالترتيب.</span></div>
+            <div className="row"><CheckCircle2 size={14} color="#34d399" /><span><b>اكتب الكود:</b> Monaco/CodeMirror/textarea — الكتابة بتطلق <span className="mono">input</span> عشان الموقع يحس بيها.</span></div>
+            <div className="row"><CheckCircle2 size={14} color="#34d399" /><span><b>اختيارات:</b> حرف أو نص أو رقم → ضغطة على الاختيار الصح بس.</span></div>
+          </div>
+          <div className="stack small muted">
+            <div className="row"><Zap size={14} color="#fcd38d" /><span><b>الوضع السريع:</b> زرار ⚡ جوه اللوحة = تأخير 120ms + نقل تلقائي للسؤال اللي بعده.</span></div>
+            <div className="row"><MousePointerClick size={14} color="#a5b4fc" /><span><b>🎯 التقاط العناصر:</b> تعلّم الأداة عناصر QUREO بضغطة — أدق من أي تخمين.</span></div>
+            <div className="row"><ShieldCheck size={14} color="#7ee2bd" /><span>لو الدرس جوه iframe، اللوحة بتحاول تشتغل جواه كمان.</span></div>
+          </div>
+        </div>
+      </section>
 
       <section className="card">
         <div className="card-head">
