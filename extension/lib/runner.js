@@ -6,6 +6,8 @@ var MR1 = (globalThis.MR1 = globalThis.MR1 || {});
 MR1.copyText = async (text) => {
   try {
     await navigator.clipboard.writeText(text);
+    // بنسجّل اللي نسخناه بنفسنا عشان مراقب الحافظة مايعتبرهوش إجابة الطالب
+    MR1.lastCopied = String(text);
     return true;
   } catch (err) {
     try {
@@ -18,6 +20,7 @@ MR1.copyText = async (text) => {
       ta.select();
       const ok = document.execCommand('copy');
       ta.remove();
+      if (ok) MR1.lastCopied = String(text);
       return ok;
     } catch (e) {
       return false;

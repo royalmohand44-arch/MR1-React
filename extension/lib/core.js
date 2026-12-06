@@ -4,7 +4,7 @@
 // فالـ const المتكرر بيكسر التحميل (Identifier has already been declared).
 var MR1 = (globalThis.MR1 = globalThis.MR1 || {});
 
-MR1.VERSION = '1.4.0';
+MR1.VERSION = '1.5.0';
 
 MR1.KEYS = {
   settings: 'mr1_settings',
@@ -21,6 +21,7 @@ MR1.DEFAULT_SETTINGS = {
   autoCaptureNext: true,
   copyQuestion: true,
   clipboardWatch: true,
+  autoRunClipboard: false,
   dryRun: false,
   dashboardUrl: '',
   ai: { provider: 'gemini', apiKey: '', model: 'gemini-2.0-flash' },

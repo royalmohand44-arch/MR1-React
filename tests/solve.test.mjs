@@ -37,6 +37,15 @@ const clipboardMock = {
 };
 Object.defineProperty(window.navigator, 'clipboard', { value: clipboardMock, configurable: true });
 
+let advanceQuestion = false;
+let nextClicks = 0;
+window.document.querySelector('.next').addEventListener('click', () => {
+  nextClicks += 1;
+  if (!advanceQuestion) return;
+  const node = window.document.querySelector('.question');
+  node.textContent = node.textContent.replace(/ \|تحديث.*$/, '') + ' |تحديث ' + nextClicks;
+});
+
 const store = {};
 const aiCalls = [];
 const chromeMock = {
@@ -235,6 +244,38 @@ await check('زر «راجع إجابتي» بيبعت الإجابة للمرا
   const prompt = aiCalls[aiCalls.length - 1];
   assert(prompt.includes('console.log(2)'), 'الإجابة مش جوه البرومبت');
   assert(prompt.includes('ماتكتبش كود كامل بديل'), 'مفيش قاعدة منع الحل الكامل');
+});
+
+await check('تشغيل فوري: أول ما تنسخ إجابة تتعبّى ويعدّي لوحده', async () => {
+  shadow().getElementById('queue').value = '';
+  MR1.panel.settings = { ...MR1.panel.settings, autoRunClipboard: true, stepDelay: 0 };
+  window.document.querySelectorAll('input[type="radio"]').forEach((r) => { r.checked = false; });
+  advanceQuestion = true;
+  nextClicks = 0;
+  const beforeQuestion = window.document.querySelector('.question').textContent;
+
+  MR1.panel._lastClip = null; // كأنه نسخ جديد
+  clipboard = 'B';
+  await settle(3400);
+
+  const radios = [...window.document.querySelectorAll('input[type="radio"]')];
+  assert(radios[1].checked, 'الاختيار مش متعلّم بعد النسخ');
+  assert(nextClicks >= 1, 'ماضغطش «التالي»');
+  assert(window.document.querySelector('.question').textContent !== beforeQuestion, 'السؤال مابدلتش');
+  assert(MR1.panel.queueRunning === false, 'الطابور لسه شغال');
+  advanceQuestion = false;
+});
+
+await check('من غير الخيار ده: النسخ مابيشغّلش حاجة', async () => {
+  MR1.panel.settings = { ...MR1.panel.settings, autoRunClipboard: false, stepDelay: 0 };
+  await settle(600); // نسيب أي تشغيل سابق يخلص
+  shadow().getElementById('queue').value = '';
+  nextClicks = 0;
+  MR1.panel._lastClip = null;
+  clipboard = 'A';
+  await settle(1500);
+  assert(nextClicks === 0, 'اشتغل من غير ما الخيار يتفعّل');
+  assert(shadow().getElementById('queue').value.includes('A'), 'الإجابة مش في الطابور');
 });
 
 MR1.panel.stopClipboardWatch();

@@ -183,6 +183,7 @@ MR1.panel = {
                 </div>
                 <div class="watchrow">
                   <label><input type="checkbox" id="tClipWatch"> خُد الإجابات من الحافظة لوحدها</label>
+                  <label><input type="checkbox" id="tAutoRun" title="أول ما تنسخ إجابة، يعبّيها ويضغط التالي فورًا"> + شغّل فورًا</label>
                   <button class="iconbtn" id="btnClipAppend" title="أضف اللي في الحافظة دلوقتي" style="width:auto;padding:0 8px;height:22px;font-size:10.5px">+ من الحافظة</button>
                 </div>
                 <div class="qstat"><span id="queueStatus">جاهز</span><span id="queueHint">سطر = إجابة</span></div>
@@ -276,6 +277,10 @@ MR1.panel = {
     on('btnQueue', 'click', () => this.startQueue());
     on('btnClipAppend', 'click', () => this.readClipboardOnce());
     on('tClipWatch', 'change', (e) => this.toggleClipboardWatch(e.target.checked));
+    on('tAutoRun', 'change', (e) => {
+      this.saveSettings({ autoRunClipboard: !!e.target.checked });
+      this.log(e.target.checked ? 'أول ما تنسخ إجابة هتتعبّى وتعدّي لوحدها' : 'التشغيل الفوري اتوقف', e.target.checked ? 'ok' : 'dim');
+    });
     on('btnSaveKey', 'click', () => this.saveAiKey());
     on('btnHint', 'click', () => this.askHint());
     on('btnReview', 'click', () => this.reviewAnswer());
@@ -342,6 +347,8 @@ MR1.panel = {
     if (delay) delay.value = String(s.stepDelay);
     const watch = this.el('tClipWatch');
     if (watch) watch.checked = s.clipboardWatch !== false;
+    const autoRun = this.el('tAutoRun');
+    if (autoRun) autoRun.checked = !!s.autoRunClipboard;
   },
 
   async saveSettings(patch) {
@@ -492,6 +499,8 @@ MR1.panel = {
     const value = String(raw || '').trim();
     if (!ta || !value) return false;
 
+    if (MR1.lastCopied && value === String(MR1.lastCopied).trim()) return false;
+
     let current = ta.value.trim();
     if (current && current.split('\n').some((line) => line.trim() === value)) return false;
 
@@ -518,7 +527,29 @@ MR1.panel = {
     const count = this.parseQueue(ta.value).length;
     this.setQueueStatus(this.queueRunning ? `بعبّي ${this.queueIndex + 1} / ${this.queueItems.length}` : 'جاهز', `${count} إجابة في الطابور`);
     if (!this.queueRunning) this.log(`اتضافت إجابة من الحافظة (${count} في الطابور)`, 'dim');
+
+    if (this.settings && this.settings.autoRunClipboard && !this.queueRunning) {
+      setTimeout(() => {
+        this.autoRunLast().catch(() => {});
+      }, 320);
+    }
     return true;
+  },
+
+  /** يعبّي آخر إجابة اتنسخت ويعدّي — بدون ما يلمس إجابات قديمة في الطابور */
+  async autoRunLast() {
+    if (this.queueRunning) return;
+    const items = this.parseQueue(this.el('queue') ? this.el('queue').value : '');
+    if (!items.length) return;
+    if (!this.question || !this.question.text) await this.capture(false);
+
+    this.queueItems = [items[items.length - 1]];
+    this.queueIndex = 0;
+    this.queueRunning = true;
+    const btn = this.el('btnQueue');
+    if (btn) btn.textContent = 'شغّال… (دوس إيقاف)';
+    this.log('تشغيل فوري من الحافظة…', 'dim');
+    await this.runQueue();
   },
 
   toggleClipboardWatch(enabled) {
@@ -537,7 +568,9 @@ MR1.panel = {
       try {
         const text = await navigator.clipboard.readText();
         const value = (text || '').trim();
-        if (value && value !== this._lastClip) {
+        const own = String(MR1.lastCopied || '').trim();
+        // لو الحافظة فيها السؤال اللي الأداة نسخته بنفسها، نتجاهله
+        if (value && value !== this._lastClip && value !== own) {
           this._lastClip = value;
           this.appendToQueue(value);
         }
