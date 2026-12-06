@@ -4,7 +4,7 @@
 // فالـ const المتكرر بيكسر التحميل (Identifier has already been declared).
 var MR1 = (globalThis.MR1 = globalThis.MR1 || {});
 
-MR1.VERSION = '1.0.0';
+MR1.VERSION = '1.3.0';
 
 MR1.KEYS = {
   settings: 'mr1_settings',
