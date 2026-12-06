@@ -65,6 +65,15 @@ button.act.primary { background: linear-gradient(135deg,#6366f1,#4f46e5); }
 button.act.green { background: linear-gradient(135deg,#10b981,#059669); }
 button.act.ghost { background: rgba(255,255,255,0.08); color: #d7dbef; }
 button.act:hover:not(:disabled) { filter: brightness(1.12); }
+details.queue { border: 1px solid rgba(16,185,129,.28); border-radius: 10px; background: rgba(16,185,129,.06); padding: 6px 9px; }
+details.queue summary { cursor: pointer; font-size: 12px; font-weight: 700; color: #7ee2bd; list-style: none; }
+details.queue summary::-webkit-details-marker { display: none; }
+details.queue summary::before { content: '▸ '; color: #10b981; }
+details.queue[open] summary::before { content: '▾ '; }
+.qbody { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.qbody textarea { min-height: 56px; }
+.qstat { font-size: 11px; color: #a9b0c9; display: flex; justify-content: space-between; gap: 8px; }
+.qstat b { color: #7ee2bd; }
 .quick { display: flex; gap: 6px; margin-top: 6px; }
 .quick button { flex: 1; font-size: 11px; padding: 6px 6px; }
 button.act.warn { background: rgba(245,158,11,.16); color: #fcd38d; border: 1px solid rgba(245,158,11,.35); }
@@ -147,6 +156,17 @@ MR1.panel = {
               <button class="act warn" id="btnPick" title="تضغط على عناصر الصفحة والأداة تولّد الـ selectors وتحفظها">🎯 التقاط العناصر</button>
               <button class="act ghost" id="btnFast" title="الوضع السريع: تأخير 120ms + التالي تلقائي">⚡ وضع سريع</button>
             </div>
+            <details class="queue" id="queueBox">
+              <summary>طابور أوتوماتيك — يمشي لوحده</summary>
+              <div class="qbody">
+                <textarea id="queue" rows="3" placeholder="الصق إجاباتك: إجابة كل سؤال في سطر&#10;ولو الإجابة كود متعدد الأسطر، افصل بين إجابات الأسئلة بسطر: ---"></textarea>
+                <div class="row">
+                  <button class="act green" id="btnQueue">ابدأ الطابور</button>
+                  <button class="act ghost" id="btnQueueStop">إيقاف</button>
+                </div>
+                <div class="qstat"><span id="queueStatus">جاهز</span><span id="queueHint">سطر = إجابة</span></div>
+              </div>
+            </details>
           </section>
           <section class="toggles">
             <label><input type="checkbox" id="tAutoNext"> روح للي بعده تلقائي</label>
@@ -209,6 +229,15 @@ MR1.panel = {
     });
 
     on('btnPick', 'click', () => this.startPicker());
+    on('btnQueue', 'click', () => this.startQueue());
+    on('btnQueueStop', 'click', () => this.stopQueue('اتوقف بطلبك'));
+    const queueBox = this.el('queueBox');
+    if (queueBox) {
+      queueBox.addEventListener('toggle', () => {
+        const hint = this.el('queueHint');
+        if (hint) hint.textContent = queueBox.open ? 'سطر = إجابة · --- = فاصل' : 'سطر = إجابة';
+      });
+    }
     on('btnFast', 'click', () => this.fastMode());
 
     on('tAutoNext', 'change', (e) => this.saveSettings({ autoCaptureNext: e.target.checked }));
@@ -384,6 +413,112 @@ MR1.panel = {
     this.bubble = host;
   },
 
+  /** يحوّل نص الطابور لمصفوفة إجابات */
+  parseQueue(text) {
+    const raw = String(text || '').trim();
+    if (!raw) return [];
+    if (/\n\s*-{3,}\s*\n/.test(raw) || /^\s*-{3,}\s*\n/.test(raw)) {
+      return raw
+        .split(/\n\s*-{3,}\s*\n/)
+        .map((chunk) => chunk.trim())
+        .filter(Boolean);
+    }
+    return raw
+      .split('\n')
+      .map((line) => line.trim())
+      .filter(Boolean);
+  },
+
+  setQueueStatus(text, hint) {
+    const status = this.el('queueStatus');
+    const hintEl = this.el('queueHint');
+    if (status) status.textContent = text;
+    if (hint && hintEl) hintEl.textContent = hint;
+  },
+
+  async startQueue() {
+    if (this.queueRunning) {
+      this.stopQueue('اتوقف بطلبك');
+      return;
+    }
+    const items = this.parseQueue(this.el('queue') ? this.el('queue').value : '');
+    if (!items.length) {
+      this.log('الطابور فاضي — الصق الإجابات الأول', 'err');
+      this.setQueueStatus('الطابور فاضي');
+      return;
+    }
+
+    this.queueItems = items;
+    this.queueIndex = 0;
+    this.queueRunning = true;
+    const btn = this.el('btnQueue');
+    if (btn) btn.textContent = 'شغّال… (دوس إيقاف)';
+    this.log(`الطابور بدأ: ${items.length} إجابة`, 'ok');
+
+    // لازم السؤال الحالي يكون مقروء
+    if (!this.question || !this.question.text) await this.capture(false);
+
+    await this.runQueue();
+  },
+
+  stopQueue(reason) {
+    this.queueRunning = false;
+    const btn = this.el('btnQueue');
+    if (btn) btn.textContent = 'ابدأ الطابور';
+    if (reason) this.log(reason, 'dim');
+    this.setQueueStatus(`${this.queueIndex || 0} / ${(this.queueItems || []).length}`);
+  },
+
+  async runQueue() {
+    const settings = { ...this.settings, autoCaptureNext: true };
+    const total = this.queueItems.length;
+
+    while (this.queueRunning && this.queueIndex < total) {
+      const answer = this.queueItems[this.queueIndex];
+      const position = this.queueIndex + 1;
+      this.setQueueStatus(`بعبّي ${position} / ${total}`, 'سطر = إجابة · --- = فاصل');
+      this.setStatus(`طابور ${position}/${total}`, 'busy');
+
+      const before = (this.question && this.question.text) || '';
+      const result = await MR1.runner.fillAndNext(this.profile, settings, answer, before);
+
+      if (!result.ok) {
+        this.log(`وقفت عند ${position}: ${result.detail && result.detail.reason ? result.detail.reason : 'فشل التعبئة'}`, 'err');
+        this.setStatus('الطابور وقف', 'err');
+        this.stopQueue(`الطابور وقف عند ${position} من ${total}`);
+        return;
+      }
+
+      this.queueIndex = position;
+      if (result.after && result.after.question) {
+        const nextText = result.after.question.text || '';
+        this.question = result.after.question;
+        this.renderQuestion();
+
+        // لو الصفحة مابدلتش خالص بعد «التالي» → وقوف آمن
+        if (nextText && before && MR1.normalize(nextText) === MR1.normalize(before)) {
+          this.log('الصفحة مابدلتش بعد «التالي» — وقفت (يمكن خلصت أو الزرار مش شغال)', 'err');
+          this.setStatus('الطابور وقف — الصفحة ثابتة', 'err');
+          this.stopQueue(`الطابور وقف عند ${position} من ${total}`);
+          return;
+        }
+      } else if (!result.next || !result.next.ok) {
+        this.log(result.next ? result.next.reason || 'مالقيتش زرار التالي' : 'مالقيتش زرار التالي', 'err');
+        this.stopQueue(`الطابور وقف عند ${position} من ${total} — مفيش «التالي»`);
+        return;
+      }
+
+      this.setQueueStatus(`${this.queueIndex} / ${total}`);
+      await MR1.sleep(Math.max(80, settings.stepDelay || 200));
+    }
+
+    if (this.queueRunning) {
+      this.log(`خلص الطابور: ${this.queueIndex} / ${total}`, 'ok');
+      this.setStatus('الطابور خلص ✔', 'ok');
+      this.stopQueue(`خلص الطابور: ${this.queueIndex} / ${total}`);
+    }
+  },
+
   /** يفتح وضع الالتقاط ويحدّث الملف بعد كل عنصر */
   startPicker() {
     if (!MR1.picker) {
@@ -426,7 +561,7 @@ MR1.panel = {
   },
 
   async doFill(advance) {
-    if (this.busy) return;
+    if (this.busy || this.queueRunning) return;
     const ta = this.el('answer');
     const answer = ta ? ta.value : '';
     const questionText = this.question && this.question.text ? this.question.text : '';
@@ -481,7 +616,7 @@ MR1.panel = {
   },
 
   async doSubmit() {
-    if (this.busy) return;
+    if (this.busy || this.queueRunning) return;
     const s = this.settings || MR1.DEFAULT_SETTINGS;
     if (s.confirmSubmit) {
       const ok = window.confirm('متأكد إنك عايز تضغط زرار الإرسال/التسليم النهائي؟');
@@ -513,6 +648,8 @@ MR1.panel = {
       const b = this.el(id);
       if (b) b.disabled = !enabled;
     });
+    const pick = this.el('btnPick');
+    if (pick) pick.disabled = !enabled;
   },
 };
 

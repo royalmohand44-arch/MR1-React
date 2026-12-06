@@ -30,7 +30,7 @@ export const BUILTIN_PROFILES: SiteProfile[] = [
     optionSelectors: ['input[type="radio"]', 'input[type="checkbox"]', '[role="radio"]', '[role="checkbox"]'],
     nextButtonSelectors: [],
     submitButtonSelectors: [],
-    nextTexts: ['التالي', 'التالى', 'متابعة', 'استمرار', 'next', 'continue', 'skip', 'تخطي', 'تخطى'],
+    nextTexts: ['التالي', 'التالى', 'متابعة', 'استمرار', 'next', 'continue', 'skip', 'تخطي', 'تخطى', '次へ', 'つぎへ', 'すすむ'],
     submitTexts: [
       'إرسال',
       'ارسال',
@@ -44,6 +44,9 @@ export const BUILTIN_PROFILES: SiteProfile[] = [
       'check',
       'تحقق',
       'تسليم الإجابات',
+      '送信',
+      '提出',
+      '回答する',
     ],
     codeMode: 'auto',
     optionLetters: 'ABCDEFGH',

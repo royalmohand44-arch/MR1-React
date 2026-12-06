@@ -270,7 +270,7 @@ export default function Overview({ extensionOnline, onNavigate }: Props) {
             <div className="row"><CheckCircle2 size={14} color="#34d399" /><span><b>اختيارات:</b> حرف أو نص أو رقم → ضغطة على الاختيار الصح بس.</span></div>
           </div>
           <div className="stack small muted">
-            <div className="row"><Zap size={14} color="#fcd38d" /><span><b>الوضع السريع:</b> زرار ⚡ جوه اللوحة = تأخير 120ms + نقل تلقائي للسؤال اللي بعده.</span></div>
+            <div className="row"><Zap size={14} color="#fcd38d" /><span><b>طابور أوتوماتيك:</b> تلصق كل الإجابات مرة واحدة → يعبّي ويضغط «التالي» ويكرّر لوحده، ومابيسلّمش أبدًا.</span></div>
             <div className="row"><MousePointerClick size={14} color="#a5b4fc" /><span><b>🎯 التقاط العناصر:</b> تعلّم الأداة عناصر QUREO بضغطة — أدق من أي تخمين.</span></div>
             <div className="row"><ShieldCheck size={14} color="#7ee2bd" /><span>لو الدرس جوه iframe، اللوحة بتحاول تشتغل جواه كمان.</span></div>
           </div>
