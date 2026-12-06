@@ -5,9 +5,9 @@
   "type": "module",
   "description": "MR1 — مساعد حل واختبار: إضافة متصفح + لوحة تحكم",
   "scripts": {
-    "predev": "node scripts/sync-extension.mjs",
+    "predev": "node scripts/sync-extension.mjs && node scripts/pack-extension.mjs",
     "dev": "vite",
-    "prebuild": "node scripts/sync-extension.mjs",
+    "prebuild": "node scripts/sync-extension.mjs && node scripts/pack-extension.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",

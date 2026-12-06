@@ -16,7 +16,7 @@ import {
 import { useStore } from '../lib/store';
 import { downloadExtensionZip } from '../lib/zip';
 import { syncToExtension } from '../lib/bridge';
-import { useToast } from '../components/ui';
+import { CopyButton, useToast } from '../components/ui';
 import { MODE_LABELS } from '../lib/defaults';
 
 type Props = {
@@ -93,6 +93,9 @@ export default function Overview({ extensionOnline, onNavigate }: Props) {
             {downloading ? <Loader2 size={15} className="spin" /> : <Download size={15} />}
             تحميل الإضافة (ZIP)
           </button>
+          <a className="btn ghost" href="/mr1-extension.zip" target="_blank" rel="noreferrer">
+            <Download size={15} /> رابط مباشر للزيب
+          </a>
           <button type="button" className="btn green" onClick={sync} disabled={syncing}>
             {syncing ? <Loader2 size={15} /> : <RefreshCw size={15} />}
             زامن الملفات مع الإضافة
@@ -101,6 +104,20 @@ export default function Overview({ extensionOnline, onNavigate }: Props) {
             <FlaskConical size={15} /> جرّب الـ Selectors
           </button>
         </div>
+        <div style={{ marginTop: 12, display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+          <span className="small dim">رابط الملف (افتحه في تاب جديد أو انسخه في المتصفح):</span>
+          <span className="mono small" style={{ background: 'rgba(255,255,255,.05)', padding: '3px 8px', borderRadius: 7 }}>
+            {typeof window !== 'undefined' ? `${window.location.origin}/mr1-extension.zip` : '/mr1-extension.zip'}
+          </span>
+          <CopyButton
+            value={typeof window !== 'undefined' ? `${window.location.origin}/mr1-extension.zip` : '/mr1-extension.zip'}
+            label="انسخ الرابط"
+          />
+        </div>
+        <p className="small dim" style={{ marginTop: 8 }}>
+          على الموبايل: لو الزرار مافتحش التحميل، اضغط مطوّل على «رابط مباشر للزيب» ← «تنزيل الرابط». ده أضمن من تحميل
+          الـ blob على أندرويد.
+        </p>
       </section>
 
       <div className="grid four">
@@ -142,20 +159,20 @@ export default function Overview({ extensionOnline, onNavigate }: Props) {
             <div className="step">
               <div className="num">2</div>
               <div className="body">
-                <strong>افتح صفحة الإضافات</strong>
+                <strong>ثبّتها في Kiwi (من غير كمبيوتر)</strong>
                 <p>
-                  على Kiwi: القائمة ← Extensions ← فعّل <b>Developer mode</b> ← <span className="mono">+</span> واختار ملف
-                  الـ ZIP (أو <span className="mono">Load unpacked</span> بعد فك الضغط).
+                  في Kiwi: القائمة <b>⋮</b> ← <b>الإضافات / Extensions</b> ← فعّل <b>وضع المطوّر / Developer mode</b> ← اضغط{' '}
+                  <b>+</b> ← <b>من ملف / From file</b> ← اختار <span className="mono">mr1-extension.zip</span> اللي نزّلته.
                   <br />
-                  على Chrome كمبيوتر: <span className="mono">chrome://extensions</span> ← Developer mode ← Load unpacked ←
-                  اختار المجلد المفكوك.
+                  مبقتش شايف <b>+</b>؟ اقفل الصفحة وافتحها تاني بعد تفعيل وضع المطوّر. لسه مفيش؟ استخدم{' '}
+                  <b>Lemur</b> أو <b>Edge Canary</b> أو <b>Quetta</b> — نفس الخطوات.
                 </p>
               </div>
             </div>
             <div className="step">
               <div className="num">3</div>
               <div className="body">
-                <strong>افتح اللوحة على صفحة السؤال</strong>
+                <strong>افتح اللوحة على صفحة الدرس</strong>
                 <p>
                   زرار <b>MR1</b> العائم على يمين الصفحة، أو اختصار <span className="kbd">Alt</span> +{' '}
                   <span className="kbd">Shift</span> + <span className="kbd">M</span>.
