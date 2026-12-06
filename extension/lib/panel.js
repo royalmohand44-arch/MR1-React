@@ -196,6 +196,10 @@ MR1.panel = {
                   <button class="act ghost" id="btnSaveKey" style="flex:0 0 auto">حفظ</button>
                 </div>
                 <div class="row">
+                  <button class="act warn" id="btnHint">تلميح للسؤال الحالي</button>
+                  <button class="act ghost" id="btnReview">راجع إجابتي</button>
+                </div>
+                <div class="row">
                   <button class="act primary" id="btnExplainLast">اشرح آخر سؤال</button>
                   <button class="act ghost" id="btnExplainAll">اشرح كل اللي عملته</button>
                 </div>
@@ -204,7 +208,7 @@ MR1.panel = {
                   <button class="act ghost" id="btnCopyJson">انسخ JSON</button>
                   <button class="act ghost" id="btnDownloadJson">نزّل JSON</button>
                 </div>
-                <div class="qstat"><span id="solvedCount">0 سؤال</span><span id="explainHint">الشرح بيتولد بعد الحل، مش بيحل مكانك</span></div>
+                <div class="qstat"><span id="solvedCount">0 سؤال</span><span id="explainHint">تلميح + مراجعة + شرح بعد الحل — مابيحلش مكانك</span></div>
               </div>
             </details>
           </section>
@@ -273,6 +277,8 @@ MR1.panel = {
     on('btnClipAppend', 'click', () => this.readClipboardOnce());
     on('tClipWatch', 'change', (e) => this.toggleClipboardWatch(e.target.checked));
     on('btnSaveKey', 'click', () => this.saveAiKey());
+    on('btnHint', 'click', () => this.askHint());
+    on('btnReview', 'click', () => this.reviewAnswer());
     on('btnExplainLast', 'click', () => this.explainLast());
     on('btnExplainAll', 'click', () => this.explainAll());
     on('btnCopyJson', 'click', () => this.copyJson());
@@ -608,6 +614,93 @@ ${body}
     if (out) out.textContent = text;
     const box = this.el('explainBox');
     if (box) box.open = true;
+  },
+
+  /** يبعت برومبت للموديل ويعرض الناتج — بيستخدمه الشرح/التلميح/المراجعة */
+  sendPrompt(prompt, label, thinkingText) {
+    const key = (this.settings && this.settings.ai && this.settings.ai.apiKey) || '';
+    if (!key) {
+      this.setExplain('محتاج تحط مفتاح Gemini الأول في الخانة اللي فوق.');
+      const input = this.el('aiKey');
+      if (input) input.focus();
+      return;
+    }
+    this.setExplain(thinkingText || 'بفكر…');
+    chrome.runtime.sendMessage({ type: 'mr1:ai-explain', prompt }, (res) => {
+      if (chrome.runtime.lastError) {
+        this.setExplain('خطأ: ' + chrome.runtime.lastError.message);
+        return;
+      }
+      if (!res || !res.ok) {
+        const reason = (res && res.reason) || 'غير معروف';
+        this.setExplain(reason === 'no-key' ? 'مفتاح Gemini مش متسجل — احفظه الأول.' : 'فشل الطلب: ' + reason);
+        this.log('الطلب فشل: ' + reason, 'err');
+        return;
+      }
+      this.setExplain(res.text);
+      this.log('جاهز — ' + label, 'ok');
+    });
+  },
+
+  /** تلميح تدريجي للسؤال الحالي — من غير إجابة نهائية */
+  askHint() {
+    const question = this.question && this.question.text;
+    if (!question) {
+      this.setExplain('مفيش سؤال مقروء — اضغط «إعادة قراءة» الأول.');
+      return;
+    }
+    const options = (this.question.options || [])
+      .map((option, index) => ('ABCDEFGHIJ'[index] || index + 1) + ') ' + option.text)
+      .join('\n');
+
+    const prompt = [
+      'انت مدرّس برمجة صبور بتحاول تساعد طالب يفهم، مش تحل مكانه.',
+      '',
+      'السؤال اللي قدامه:',
+      question,
+      options ? '\nالاختيارات:\n' + options : '',
+      '',
+      'اعمله تلميح تدريجي بس، بالعربي المصري وباختصار:',
+      '1) المطلوب في السؤال بكلماتك.',
+      '2) المفهوم أو الدالة اللي محتاجها (اسمها ووظيفتها).',
+      '3) أول خطوة عملية يمشي عليها.',
+      '4) غلطة شائعة يخلي باله منها.',
+      '',
+      'قواعد صارمة: ممنوع تكتب الكود النهائي، ممنوع تختار الاختيار الصح، ممنوع تدّي الإجابة.',
+      'لو محتاج توضّح الشكل، اكتب هيكل فيه فراغات ___ بدل الحل. سيب التفكير والكتابة للطالب.',
+    ].join('\n');
+
+    this.sendPrompt(prompt, 'تلميح', 'بجهّز تلميح… (مش هيديك الإجابة)');
+  },
+
+  /** مراجعة إجابة الطالب قبل التعبئة */
+  reviewAnswer() {
+    const answerInput = this.el('answer');
+    const answer = answerInput ? answerInput.value.trim() : '';
+    if (!answer) {
+      this.setExplain('خانة الإجابة فاضية — اكتب إجابتك أو الكود وبعدها اطلب المراجعة.');
+      if (answerInput) answerInput.focus();
+      return;
+    }
+    const question = (this.question && this.question.text) || '(غير مقروء)';
+    const prompt = [
+      'انت مدرّس برمجة بتراجع إجابة طالب.',
+      '',
+      'السؤال:',
+      question,
+      '',
+      'إجابة الطالب:',
+      answer,
+      '',
+      'المطلوب بالعربي المصري وباختصار:',
+      '1) الحكم: صح / قريب / غلط.',
+      '2) لو فيها خطأ، حدّده بالسطر أو الجزء بالظبط وليه غلط.',
+      '3) نصيحة صغيرة تصلّح الفكرة (من غير ما تكتب الإجابة الكاملة بداله).',
+      '',
+      'ماتكتبش كود كامل بديل، ولو الإجابة صح قول له كده ووضّح ليه صح في سطرين.',
+    ].join('\n');
+
+    this.sendPrompt(prompt, 'مراجعة', 'براجع إجابتك…');
   },
 
   async runExplain(entries, label) {

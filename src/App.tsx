@@ -111,7 +111,7 @@ function Shell() {
           >
             <RefreshCw size={12} /> إعادة الفحص
           </button>
-          <div className="dim" style={{ marginTop: 2 }}>v1.3.0 · لوحة + إضافة MV3</div>
+          <div className="dim" style={{ marginTop: 2 }}>v1.4.0 · لوحة + إضافة MV3</div>
         </div>
       </aside>
 

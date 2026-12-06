@@ -119,7 +119,8 @@ MR1.extractQuestion = (profile) => {
   }
 
   let source = 'selector';
-  if (!text || text.length < 12) {
+  // لو الـ selector طابق، نثق فيه حتى لو النص قصير (أسئلة يابانية/رموز)
+  if (!text || text.length < 3) {
     text = MR1.heuristicQuestion();
     source = 'heuristic';
   }

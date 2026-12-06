@@ -203,6 +203,40 @@ await check('نسخ JSON بيستخدم الحافظة', async () => {
   assert(clipboard.includes('"items"'), 'الـ JSON مش في الحافظة');
 });
 
+await check('زر «تلميح» بيبعت السؤال بقواعد صارمة — ومابيعبّيش حاجة', async () => {
+  MR1.panel.settings = { ...MR1.panel.settings, ai: { ...MR1.panel.settings.ai, apiKey: 'test-key' } };
+  window.document.querySelectorAll('input[type="radio"]').forEach((r) => { r.checked = false; });
+  shadow().getElementById('answer').value = '';
+  const before = aiCalls.length;
+  shadow().getElementById('btnHint').click();
+  await settle(90);
+  assert(aiCalls.length === before + 1, 'الطلب مش اتبعت');
+  const prompt = aiCalls[aiCalls.length - 1];
+  assert(prompt.includes('次の出力'), 'السؤال مش جوه البرومبت');
+  assert(prompt.includes('ممنوع تكتب الكود النهائي'), 'مفيش قواعد صارمة');
+  assert(shadow().getElementById('answer').value === '', 'خانة الإجابة اتعبّت من التلميح!');
+  assert(![...window.document.querySelectorAll('input[type="radio"]')].some((r) => r.checked), 'التلميح اختار اختيار!');
+});
+
+await check('زر «راجع إجابتي» بيرفض لو الخانة فاضية', async () => {
+  const before = aiCalls.length;
+  shadow().getElementById('btnReview').click();
+  await settle(60);
+  assert(aiCalls.length === before, 'اتبعت طلب من غير إجابة');
+  assert(shadow().getElementById('explainOut').textContent.includes('فاضية'), 'مفيش تنبيه');
+});
+
+await check('زر «راجع إجابتي» بيبعت الإجابة للمراجعة', async () => {
+  shadow().getElementById('answer').value = 'console.log(2)';
+  const before = aiCalls.length;
+  shadow().getElementById('btnReview').click();
+  await settle(70);
+  assert(aiCalls.length === before + 1, 'الطلب مش اتبعت');
+  const prompt = aiCalls[aiCalls.length - 1];
+  assert(prompt.includes('console.log(2)'), 'الإجابة مش جوه البرومبت');
+  assert(prompt.includes('ماتكتبش كود كامل بديل'), 'مفيش قاعدة منع الحل الكامل');
+});
+
 MR1.panel.stopClipboardWatch();
 
 console.log(`\n${passed} نجحت، ${failures.length} فشلت\n`);
