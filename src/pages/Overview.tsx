@@ -17,7 +17,7 @@ import { useStore } from '../lib/store';
 import { downloadExtensionZip } from '../lib/zip';
 import { syncToExtension } from '../lib/bridge';
 import { CopyButton, useToast } from '../components/ui';
-import { MODE_LABELS } from '../lib/defaults';
+import { GITHUB_ZIP_URL, MODE_LABELS } from '../lib/defaults';
 
 type Props = {
   extensionOnline: boolean | null;
@@ -89,13 +89,13 @@ export default function Overview({ extensionOnline, onNavigate }: Props) {
           تسجيل.
         </p>
         <div className="row">
-          <button type="button" className="btn primary" onClick={download} disabled={downloading}>
-            {downloading ? <Loader2 size={15} className="spin" /> : <Download size={15} />}
-            تحميل الإضافة (ZIP)
-          </button>
-          <a className="btn ghost" href="/mr1-extension.zip" target="_blank" rel="noreferrer">
-            <Download size={15} /> رابط مباشر للزيب
+          <a className="btn primary" href={GITHUB_ZIP_URL} target="_blank" rel="noreferrer">
+            <Download size={15} /> تنزيل ZIP من GitHub (أضمن)
           </a>
+          <button type="button" className="btn ghost" onClick={download} disabled={downloading}>
+            {downloading ? <Loader2 size={15} className="spin" /> : <Download size={15} />}
+            تنزيل من اللوحة
+          </button>
           <button type="button" className="btn green" onClick={sync} disabled={syncing}>
             {syncing ? <Loader2 size={15} /> : <RefreshCw size={15} />}
             زامن الملفات مع الإضافة

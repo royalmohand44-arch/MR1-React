@@ -165,6 +165,11 @@ export const EMPTY_STORE: Store = {
   updatedAt: 0,
 };
 
+/** رابط تنزيل الـ ZIP من GitHub (أضمن من التحميل داخل متصفح التطبيق) */
+export const GITHUB_ZIP_URL =
+  'https://raw.githubusercontent.com/royalmohand44-arch/MR1-React/v1.2.0/release/mr1-extension.zip';
+export const GITHUB_REPO_URL = 'https://github.com/royalmohand44-arch/MR1-React';
+
 export const MODE_LABELS: Record<string, string> = {
   option: 'اختيار',
   'option-text': 'مطابقة نص',
